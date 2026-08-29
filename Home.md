@@ -142,6 +142,28 @@ kompose convert -f ../week-2/docker-compose.yml
 
 You should see several files created: Deployments and Services for each service.
 
+**Step 10a.** Confirm the labels kompose generated. By default, kompose labels every Deployment/Service (and the Pod template's `matchLabels`/`selector`) with `io.kompose.service: <name>`, not `app: <name>`. Later weeks assume `app:`-based labels: Week 4's OpenTofu `kubernetes_deployment`/`kubernetes_service` resources and Week 7's NetworkPolicies both select pods using `app: flask`, `app: postgres`, and `app: nginx`. If you leave the kompose defaults in place, those later selectors will silently fail to match your pods.
+
+```bash
+grep -rl "io.kompose.service" manifests/
+```
+
+For every file that matches, replace `io.kompose.service: <name>` with `app: <name>` -- in `metadata.labels`, in `spec.selector.matchLabels` (Deployments) or `spec.selector` (Services), and in the Pod template's `spec.template.metadata.labels`. For example:
+
+```bash
+sed -i 's/io.kompose.service: flask/app: flask/g' manifests/flask-deployment.yaml manifests/flask-service.yaml
+sed -i 's/io.kompose.service: postgres/app: postgres/g' manifests/postgres-deployment.yaml manifests/postgres-service.yaml
+sed -i 's/io.kompose.service: nginx/app: nginx/g' manifests/nginx-deployment.yaml manifests/nginx-service.yaml
+```
+
+(Adjust the filenames above to match whatever kompose actually generated from your Week 2 `docker-compose.yml` service names.)
+
+Verify no `io.kompose.service` labels remain anywhere in `manifests/`:
+
+```bash
+grep -r "io.kompose.service" manifests/ || echo "No io.kompose.service labels remaining"
+```
+
 **Step 11.** Before applying anything, examine the generated Deployment for your Flask service.
 
 ```bash
