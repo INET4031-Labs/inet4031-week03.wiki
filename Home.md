@@ -22,6 +22,23 @@ In this lab, you move the incident tracking application from Docker Compose into
 - Docker daemon is running inside the team container (nested Docker)
 - `kubectl` and `k3d` available in the container, or installable
 
+### Pulling This Week's Starter Content Into Your Team Repo
+
+This repo (`inet4031-week03`) is instructor-provided starter/reference content for Week 3, not something you clone standalone. Pull only what you need into your team's single repo. The System Admin leads this step.
+
+```bash
+git clone https://github.com/INET4031-Labs/inet4031-week03.git temp-week03
+rm -rf temp-week03/.git
+mkdir -p manifests
+cp temp-week03/manifests/README.md temp-week03/manifests/MANIFESTS-CHECKLIST.md manifests/
+cp -r temp-week03/docs/. docs/
+rm -rf temp-week03
+```
+
+> **Why remove `temp-week03/.git` before copying anything in?** If you skip that step, you'd end up with a second, independent Git repository nested inside your team's repository. Git would track your team repo but ignore everything inside `temp-week03`, so none of the starter files would actually show up when you check `git status`.
+
+`manifests/` is one of the shared root-level folders (like `ansible/`) rather than a `week-N/` folder, because Week 7 will come back and extend the same manifests. `docs/` merges into your root-level `docs/` folder. You will run `kompose convert` yourself and write the actual Deployment/Secret YAML in this session — none of that is provided.
+
 ### Sprint Review: Sprint 1
 
 **Step 1.** Open your team's GitHub project board. Move all completed Sprint 1 items to Done. For any incomplete items, add a one-sentence note explaining what was not finished.
@@ -93,7 +110,7 @@ k3d-myapp-agent-1     Ready    <none>                 2m    v1.x.x
 
 If any node is `NotReady` after two minutes, run `kubectl describe node <node-name>` to see the error.
 
-**Discussion (add to Google Doc):** k3d runs k3s nodes as Docker containers inside your team container. What resource does this create competition for? What would you check first if the cluster nodes became `NotReady` unexpectedly?
+**Discussion (add to Google Doc):** k3d runs k3s nodes as Docker containers inside your team container. What resource does this create competition for? What would you check first if the cluster nodes became `NotReady` unexpectedly? Your k3d cluster runs inside your team container - what happens to the cluster if the team container restarts? Is this acceptable for this class? Would it be acceptable in production?
 
 ---
 
@@ -139,7 +156,7 @@ Find two problems:
 
 **Take a screenshot showing both issues. Add it to your team's Google Doc.**
 
-**Discussion (add to Google Doc):** kompose translated your Compose file literally. If your Compose file had problems, they appear in the Kubernetes output unchanged. What does this tell you about treating automatically generated infrastructure code as production-ready without review?
+**Discussion (add to Google Doc):** kompose translated your Compose file literally. If your Compose file had problems, they appear in the Kubernetes output unchanged. What does this tell you about treating automatically generated infrastructure code as production-ready without review? What assumptions did kompose make that were wrong, and why doesn't a translation tool automatically correct these?
 
 **Step 12.** Fix Problem 1: Move plaintext credentials to a Kubernetes Secret. Create `manifests/flask-secret.yaml`.
 
@@ -187,7 +204,7 @@ to:
       maxUnavailable: 0
 ```
 
-**Discussion (add to Google Doc):** RollingUpdate replaces pods gradually, keeping the old version running until the new one is healthy. In what production scenario would you intentionally choose Recreate over RollingUpdate?
+**Discussion (add to Google Doc):** RollingUpdate replaces pods gradually, keeping the old version running until the new one is healthy. In what production scenario would you intentionally choose Recreate over RollingUpdate, even knowing it causes downtime? You moved secrets from a `.env` file to Kubernetes Secrets. Kubernetes Secrets are base64-encoded by default, not encrypted. What does this mean for your security posture, and what would a production team do differently?
 
 ---
 
@@ -214,6 +231,8 @@ kubectl get pods --watch
 
 Wait until all pods show `Running`. Press `Ctrl+C` once they are stable.
 
+**Take a screenshot of `kubectl get pods` showing all pods Running. Add it to your team's Google Doc.**
+
 **Step 19.** Test the application through the LoadBalancer.
 
 ```bash
@@ -230,6 +249,8 @@ kubectl get pods --watch
 ```
 
 Watch the second pod come up without the first one going down. Press `Ctrl+C` when both pods are running.
+
+**Take a screenshot of the rolling update in progress showing two Flask pods. Add it to your team's Google Doc.**
 
 **Discussion (add to Google Doc):** If the PostgreSQL pod crashes, Kubernetes restarts it automatically. What does Kubernetes NOT recover automatically? What would a production team add to make PostgreSQL data safe?
 
@@ -352,6 +373,8 @@ Expected output: `RollingUpdate`
 ./scripts/check-week3.sh
 ```
 
+**Take a screenshot of `./scripts/check-week3.sh` passing. Add it to your team's Google Doc.**
+
 ---
 
 ### Deliverables
@@ -362,23 +385,6 @@ Expected output: `RollingUpdate`
 - `ansible/site.yml` updated with k3d-setup play
 - `ansible/roles/k3d-setup/tasks/main.yml` committed
 - `./scripts/check-week3.sh` runs clean
-
-**Screenshot requirements:**
-
-- **Screenshot 1:** kompose output showing the two issues (plaintext env vars and Recreate strategy) before fixes
-- **Screenshot 2:** `kubectl get pods` showing all pods Running
-- **Screenshot 3:** rolling update in progress (two Flask pods visible)
-- **Screenshot 4:** `./scripts/check-week3.sh` passing
-
----
-
-### Reflection Questions (Answer in Google Doc)
-
-1. kompose generated manifests from your Compose file and both were insecure. What assumptions did kompose make that were wrong? Why doesn't a translation tool automatically correct these?
-2. RollingUpdate versus Recreate: in what real-world scenario would you intentionally choose Recreate over RollingUpdate, even knowing it causes downtime?
-3. Your three-tier application now has Deployments for each tier. If your PostgreSQL pod crashes, Kubernetes restarts it automatically. What does Kubernetes NOT recover automatically?
-4. You moved secrets from a `.env` file to Kubernetes Secrets. Kubernetes Secrets are base64-encoded by default, not encrypted. What does this mean for your security posture, and what would a production team do differently?
-5. (Extend) Your k3d cluster runs inside your team container. What happens to the cluster if the team container restarts? Is this acceptable for this class? Would it be acceptable in production?
 
 ---
 
