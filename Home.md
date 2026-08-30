@@ -65,7 +65,7 @@ Paste the output into your Google Doc under "Sprint 2 Kickoff -- Environment Sta
 
 ---
 
-**SCRUM MASTERS:** As your team works through this week's lab, take a look in your docs/ folder to locate the `sprint-2-retrospective.md` file. Keep in mind what questions are being asked in the document and write down observations and answers as you go.
+**SCRUM MASTERS:** As your team works through this week's lab, take a look in your `docs/` folder to locate the `sprint-2-retrospective.md` file. Keep in mind what questions are being asked in the document and write down observations and answers as you go.
 
 ### Part 1: Create a k3d Cluster
 
