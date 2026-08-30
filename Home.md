@@ -65,6 +65,8 @@ Paste the output into your Google Doc under "Sprint 2 Kickoff -- Environment Sta
 
 ---
 
+**SCRUM MASTERS:** As your team works through this week's lab, take a look in your docs/ folder to locate the `sprint-2-retrospective.md` file. Keep in mind what questions are being asked in the document and write down observations and answers as you go.
+
 ### Part 1: Create a k3d Cluster
 
 > **Background:** k3d is a wrapper that runs k3s (a lightweight Kubernetes distribution) inside Docker containers. When you create a k3d cluster inside your team container, k3d launches Docker containers that act as k3s nodes. Your team container's Docker daemon manages those node containers. This gives you a real Kubernetes API server and full `kubectl` access without needing a separate VM or cloud environment.
