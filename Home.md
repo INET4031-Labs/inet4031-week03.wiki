@@ -1,14 +1,14 @@
-﻿## Week 3: Container Orchestration with k3d
+## Week 3: Container Orchestration with k3d
 
 **Sprint 2 Kickoff**
 
 ### Overview
 
-In this lab, you move the incident tracking application from Docker Compose into Kubernetes, running on a local k3d cluster inside your team container. k3d creates k3s nodes as Docker containers, giving you a full Kubernetes environment without a separate cluster. You will use kompose to translate your Docker Compose file into Kubernetes manifests, identify and fix two problems in the generated output, and deploy a working application into the cluster. After completing this lab, you will have the incident tracker running in Kubernetes with fixed manifests committed to your repository, and the k3d setup added to your Ansible playbook.
+In this lab, you move the incident tracking application from Docker Compose into Kubernetes, running on a local k3d cluster on your team's VM. k3d creates k3s nodes as Docker containers, giving you a full Kubernetes environment without a separate cluster. You will use kompose to translate your Docker Compose file into Kubernetes manifests, identify and fix two problems in the generated output, and deploy a working application into the cluster. After completing this lab, you will have the incident tracker running in Kubernetes with fixed manifests committed to your repository, and the k3d setup added to your Ansible playbook.
 
 ### Learning Objectives
 
-- Create a k3d cluster inside a Docker-in-Docker environment and obtain a working kubeconfig
+- Create a k3d cluster on your team's VM and obtain a working kubeconfig
 - Translate a Docker Compose file to Kubernetes manifests using kompose
 - Identify and fix insecure defaults in generated manifest output (plaintext credentials and Recreate strategy)
 - Deploy a three-tier application to Kubernetes and verify all pods are healthy
@@ -16,9 +16,23 @@ In this lab, you move the incident tracking application from Docker Compose into
 
 ### Prerequisites
 
-- Week 2 complete: Docker Compose stack is running inside your team container
-- Docker daemon is running inside the team container (nested Docker)
-- `kubectl` and `k3d` available in the container, or installable
+- Week 2 complete: Docker Compose stack is running on your team's VM
+- Docker daemon is running on your team's VM
+- `kubectl`, `k3d`, and `kompose` are installed on your team's VM
+
+### Team Port Assignments
+
+Your Kubernetes cluster needs its own port, separate from the Docker Compose port you were assigned in Week 2, so both can run side by side. Your Kubernetes port is your Week 2 port plus 10. Use this port everywhere this lab says `<your Kubernetes port>`.
+
+| Team Number | Docker Compose HOST_PORT (Week 2) | Kubernetes Port (Week 3) |
+| ----------- | --------------------------------- | ------------------------ |
+| 1           | 8081                              | 8091                     |
+| 2           | 8082                              | 8092                     |
+| 3           | 8083                              | 8093                     |
+| 4           | 8084                              | 8094                     |
+| 5           | 8085                              | 8095                     |
+| 6           | 8086                              | 8096                     |
+| 7           | 8087                              | 8097                     |
 
 ### Pulling This Week's Starter Content Into Your Team Repo
 
@@ -47,7 +61,7 @@ rm -rf temp-week03
 - What is the most important thing the team shipped?
 - What would you do differently if Sprint 1 started again?
 
-**Step 3.** Run the container state checkpoint.
+**Step 3.** Run the VM state checkpoint.
 
 ```bash
 docker ps
@@ -63,39 +77,42 @@ Paste the output into your Google Doc under "Sprint 2 Kickoff -- Environment Sta
 
 **Step 5.** Create a Sprint 2 milestone on your GitHub project board. Add Week 3 deliverable items as issues before proceeding. The deliverables are listed at the bottom of the Wiki page.
 
+### Sprint 2 Context
+
+The Scrum Master owns the sprint board and keeps it updated. Pull tickets as you work. Coordinate so each role contributes to its section. **No single team member should complete the entire lab.**
+
+- **System Admin:** leads Part 1 (k3d cluster creation) and Part 4 Ansible addition
+- **Developers:** run the kompose translation and fix the generated manifests in Part 2, then deploy and verify the application in Part 3
+- **QA:** runs all validation checks, is the final approver before deliverables are marked Done
+- **Scrum Master:** leads the Sprint Review and Sprint 2 Kickoff (Steps 1–5), keeps the board current, resolves blockers, participates in at least one Part
+
 ---
 
 **SCRUM MASTERS:** As your team works through this week's lab, take a look in your `docs/` folder to locate the `sprint-2-retrospective.md` file. Keep in mind what questions are being asked in the document and write down observations and answers as you go.
 
 ### Part 1: Create a k3d Cluster
 
-> **Background:** k3d is a wrapper that runs k3s (a lightweight Kubernetes distribution) inside Docker containers. When you create a k3d cluster inside your team container, k3d launches Docker containers that act as k3s nodes. Your team container's Docker daemon manages those node containers. This gives you a real Kubernetes API server and full `kubectl` access without needing a separate VM or cloud environment.
+> **Background:** k3d is a wrapper that runs k3s (a lightweight Kubernetes distribution) inside Docker containers. When you create a k3d cluster on your team's VM, k3d launches Docker containers that act as k3s nodes. Your VM's Docker daemon manages those node containers. This gives you a real Kubernetes API server and full `kubectl` access without needing separate machines or a cloud environment.
 
-**Step 6.** Install k3d and kubectl inside the team container if it is not already available.
-
-```bash
-curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
-curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-chmod +x kubectl
-sudo mv kubectl /usr/local/bin
-```
-
-Verify the installation.
+**Step 6.** Confirm k3d and kubectl are available on your team's VM.
 
 ```bash
 k3d version
+kubectl version --client
 ```
 
-You should see version output starting with `k3d version`.
+You should see version output starting with `k3d version` for k3d, and a `Client Version` line for kubectl. If either command is not found, check with the professor or TA before continuing.
 
-**Step 7.** Create a k3d cluster. It uses its own host port (8081), separate from Docker Compose's port 8080, so both can run side by side without conflict.
+**Step 7.** Create a k3d cluster. It uses its own host port (your Kubernetes port from the Team Port Assignments table), separate from your Docker Compose port, so both can run side by side without conflict. Replace `<your Kubernetes port>` and `<your team number>` below.
 
 ```bash
-k3d cluster create myapp --agents 2 --port "8081:80@loadbalancer" --k3s-arg "--disable=traefik@server:0"
+k3d cluster create myapp --agents 2 --port "<your Kubernetes port>:80@loadbalancer" --k3s-arg "--disable=traefik@server:0" --subnet 100.97.<your team number>.0/24
 ```
 > k3s ships with Traefik pre-installed as its default ingress controller, and Traefik claims host port 80 on every cluster node via its own LoadBalancer Service. Later in this lab you'll expose your own nginx Service as a LoadBalancer on port 80 too. With Traefik still enabled, there's no free port left on any node for your Service to bind to, and it will sit stuck in Pending forever while your traffic silently gets swallowed by Traefik instead (returning a generic 404 page not found). Disabling Traefik at cluster creation avoids this collision entirely.
 
-This takes one to two minutes. k3d creates three containers inside your team container: one server node and two agent nodes.
+> **Why `--subnet`?** By default, Docker gives the k3d nodes addresses in a private range that the university VM's firewall treats as campus traffic and blocks from reaching the internet. Without internet access, the nodes can't download the images Kubernetes needs, and every pod gets stuck in `ContainerCreating`. `--subnet` puts the cluster on a range the firewall doesn't block. Each team uses its own team number so no two clusters share a range.
+
+This takes one to two minutes. k3d creates three containers on your team's VM: one server node and two agent nodes.
 
 **Step 8.** Verify all cluster nodes are ready.
 
@@ -114,7 +131,7 @@ k3d-myapp-agent-1     Ready    <none>                 2m    v1.x.x
 
 If any node is `NotReady` after two minutes, run `kubectl describe node <node-name>` to see the error.
 
-**Discussion (add to Google Doc):** k3d runs k3s nodes as Docker containers inside your team container. What resource does this create competition for? What would you check first if the cluster nodes became `NotReady` unexpectedly? Your k3d cluster runs inside your team container - what happens to the cluster if the team container restarts? Is this acceptable for this class? Would it be acceptable in production?
+**Discussion (add to Google Doc):** k3d runs k3s nodes as Docker containers on your team's VM. What resource does this create competition for? What would you check first if the cluster nodes became `NotReady` unexpectedly? Your k3d cluster runs on your team's VM - what happens to the cluster if the VM restarts? Is this acceptable for this class? Would it be acceptable in production?
 
 ---
 
@@ -122,38 +139,31 @@ If any node is `NotReady` after two minutes, run `kubectl describe node <node-na
 
 > **Background:** kompose converts a Docker Compose file into Kubernetes YAML manifests. However, kompose generates output based on what it sees in the Compose file, carrying forward any problems present there. Two problems appear in almost every kompose output and must be fixed before the manifests are applied: plaintext environment variables and the Recreate deployment strategy.
 
-**Step 9.** Run this from your home directory (not from inside the repo), so the downloaded binary doesn't get left behind in your project folder:
-
-```bash
-curl -L https://github.com/kubernetes/kompose/releases/latest/download/kompose-linux-amd64 -o kompose
-chmod +x kompose
-sudo mv kompose /usr/local/bin/kompose
-```
-
-Verify it installed correctly:
+**Step 9.** Confirm kompose is available on your team's VM.
 
 ```bash
 kompose version
 ```
 
-> Why sudo only on the last line? curl and chmod are just working with a file in your own home directory, which you already have permission to write to. mv is the only step that needs sudo, because /usr/local/bin/ is a system directory owned by root. That's where installed CLI tools live so they're available on your PATH for every user.
-
+You should see a version number. If the command is not found, check with the professor or TA before continuing.
 
 **Step 10.** Create a `manifests/` directory and run kompose against the Week 2 Docker Compose file.
 
-Before converting, db and flask in week-2/docker-compose.yml need a ports: entry. Without it, kompose won't generate a Kubernetes Service for them. Without a Service, pods in the cluster can't resolve flask or db by name (that DNS resolution only comes from a Service, not a Deployment alone). Since nginx talks to flask:5000 and Flask talks to db:5432, skipping this will work fine locally with Docker Compose but silently break once you actually deploy to the cluster.
+Before converting, db and flask in week-2/docker-compose.yml need an expose: entry. Without it, kompose won't generate a Kubernetes Service for them. Without a Service, pods in the cluster can't resolve flask or db by name (that DNS resolution only comes from a Service, not a Deployment alone). Since nginx talks to flask:5000 and Flask talks to db:5432, skipping this will work fine locally with Docker Compose but silently break once you actually deploy to the cluster.
 
 Add these to `week-2/docker-compose.yml`:
 ```yaml
   db:
     ...
-    ports:
-      - "5432:5432"
+    expose:
+      - "5432"
   flask:
     ...
-    ports:
-      - "5000:5000"
+    expose:
+      - "5000"
 ```
+
+> **Why `expose:` and not `ports:`?** `expose:` tells kompose which port each service listens on without publishing that port on the VM. A `ports:` entry like `"5000:5000"` would claim port 5000 on the shared VM, so only one team's Docker Compose stack could start at a time.
 
 Then generate the manifests:
 
@@ -163,7 +173,7 @@ cd manifests
 kompose convert -f ../week-2/docker-compose.yml
 ```
 
-You should see eight files created: a Deployment and Service for each of db, flask, and nginx, plus a PersistentVolumeClaim for db-data and a ConfigMap for the nginx config. If you only see three or four files (missing Services for db/flask), double check the ports: entries above were added before you ran kompose convert.
+You should see eight files created: a Deployment and Service for each of db, flask, and nginx, plus a PersistentVolumeClaim for db-data and a ConfigMap for the nginx config. If you only see three or four files (missing Services for db/flask), double check the expose: entries above were added before you ran kompose convert.
 
 **Step 10a.** Confirm the labels kompose generated. By default, kompose labels every Deployment/Service (and the Pod template's matchLabels/selector) with io.kompose.service: , not app: . Later weeks assume app:-based labels: Week 4's OpenTofu kubernetes_deployment/kubernetes_service resources and Week 7's NetworkPolicies both select pods using app: flask, app: db, and app: nginx. If you leave the kompose defaults in place, those later selectors will silently fail to match your pods.
 
@@ -279,7 +289,7 @@ to:
 
 **Step 15b.** Fix two more issues kompose's translation introduced that will otherwise block traffic and crash-loop the database pod.
 
-Expose nginx correctly. kompose always generates ClusterIP Services, which are only reachable from inside the cluster. Your k3d --port "8081:80@loadbalancer" mapping expects a LoadBalancer-type Service listening on port 80 to actually receive that traffic. Edit manifests/nginx-service.yaml, changing:
+Expose nginx correctly. kompose always generates ClusterIP Services, which are only reachable from inside the cluster. Your k3d --port "<your Kubernetes port>:80@loadbalancer" mapping expects a LoadBalancer-type Service listening on port 80 to actually receive that traffic. Edit manifests/nginx-service.yaml, changing the following (kompose may show your team's Docker Compose port here instead of `8080`):
 
 ```yaml
 spec:
@@ -343,10 +353,10 @@ Wait until all pods show `Running`. Press `Ctrl+C` once they are stable.
 
 **Take a screenshot of `kubectl get pods` showing all pods Running. Add it to your team's Google Doc.**
 
-**Step 19.** Test the application through the LoadBalancer.
+**Step 19.** Test the application through the LoadBalancer. **Use your team's Kubernetes port from the Team Port Assignments table.**
 
 ```bash
-curl http://localhost:8081/health
+curl http://localhost:<your Kubernetes port>/health
 ```
 
 Expected: a JSON response indicating the service is up.
@@ -374,7 +384,7 @@ Watch the second pod come up without the first one going down. Press `Ctrl+C` wh
 mkdir -p ansible/roles/k3d-setup/tasks
 ```
 
-**Step 22.** Create `ansible/roles/k3d-setup/tasks/main.yml`.
+**Step 22.** Create `ansible/roles/k3d-setup/tasks/main.yml`. Replace `<your Kubernetes port>` and `<your team number>` with the same values you used in Step 7.
 
 ```yaml
 ---
@@ -394,7 +404,7 @@ mkdir -p ansible/roles/k3d-setup/tasks
   changed_when: false
 
 - name: Create k3d cluster if not present
-  command: k3d cluster create myapp --agents 2 --port "8081:80@loadbalancer" --k3s-arg "--disable=traefik@server:0"
+  command: k3d cluster create myapp --agents 2 --port "<your Kubernetes port>:80@loadbalancer" --k3s-arg "--disable=traefik@server:0" --subnet 100.97.<your team number>.0/24
   when: "'myapp' not in cluster_list.stdout"
 ```
 
@@ -426,29 +436,7 @@ Hover over the following and comment it out:
 
 Since we have our application living on a Kubernetes cluster, there isn't a need to have our application hosted through Docker.
 
-**Step 24a.** Run the playbook to verify it executes cleanly.
-
-```bash
-ansible-playbook -i ansible/inventory ansible/site.yml -K
-```
-
-When you run this, you will most likely see something like this:
-```
-TASK [k3d-setup : Install k3d] ***********************************************************************************************************
-skipping: [localhost]
-
-TASK [k3d-setup : Check if k3d cluster exists] *******************************************************************************************
-ok: [localhost]
-
-TASK [k3d-setup : Create k3d cluster if not present] *************************************************************************************
-skipping: [localhost]
-
-PLAY RECAP *******************************************************************************************************************************
-localhost                  : ok=16   changed=0    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
-```
-This is exactly what you want to see, not a problem. skipped means Ansible checked and found the thing already in place, so it didn't redo work that was already done. That's the whole point of Ansible being idempotent: running the same playbook twice shouldn't recreate things that already exist. You already installed k3d and created the myapp cluster manually back in Steps 6–7, so when this playbook checks for them, it correctly finds them already there and skips reinstalling/recreating.
-
-Contrast this with changed, which means Ansible had to actually do something (like the first time you ever run this on a brand-new environment, where k3d isn't installed yet and the cluster doesn't exist. You would see changed instead of skipped for these same tasks). Either outcome — ok, changed, or skipped is a successful run. Only failed in the play recap means something actually went wrong.
+> **Note:** Write and commit the role and playbook changes above, but **do not run** `ansible-playbook` on the lab VM. Because of how the university's lab environment is set up, running playbooks there causes problems. Writing them is still good practice, and your committed files will be reviewed.
 
 **Step 25.** Commit all changes.
 
@@ -545,7 +533,7 @@ chmod +x scripts/check-week3.sh
 
 Before leaving today, the Scrum Master ensures the following tickets are open:
 
-- Install and configure OpenTofu in the team container
+- Install and configure OpenTofu on your team's VM
 - Write `main.tf` with Kubernetes provider and local backend
 - Define Deployments and Services as OpenTofu resources
 - Run `tofu plan` and `tofu apply`
