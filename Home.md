@@ -41,9 +41,10 @@ This repo (`inet4031-week03`) is instructor-provided starter/reference content f
 ```bash
 git clone https://github.com/INET4031-Labs/inet4031-week03.git temp-week03
 rm -rf temp-week03/.git
-mkdir -p manifests
+mkdir -p manifests scripts
 cp temp-week03/manifests/README.md temp-week03/manifests/MANIFESTS-CHECKLIST.md manifests/
 cp -r temp-week03/docs/. docs/
+cp -r temp-week03/scripts/. scripts/
 rm -rf temp-week03
 ```
 
