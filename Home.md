@@ -107,7 +107,7 @@ You should see version output starting with `k3d version` for k3d, and a `Client
 **Step 7.** Create a k3d cluster. It uses its own host port (your Kubernetes port from the Team Port Assignments table), separate from your Docker Compose port, so both can run side by side without conflict. Replace `<your Kubernetes port>` and `<your team number>` below.
 
 ```bash
-k3d cluster create myapp --agents 2 --port "<your Kubernetes port>:80@loadbalancer" --k3s-arg "--disable=traefik@server:0" --subnet 100.97.<your team number>.0/24
+k3d cluster create <team-[your team number]> --agents 2 --port "<your Kubernetes port>:80@loadbalancer" --k3s-arg "--disable=traefik@server:0" --subnet 100.97.<your team number>.0/24
 ```
 > k3s ships with Traefik pre-installed as its default ingress controller, and Traefik claims host port 80 on every cluster node via its own LoadBalancer Service. Later in this lab you'll expose your own nginx Service as a LoadBalancer on port 80 too. With Traefik still enabled, there's no free port left on any node for your Service to bind to, and it will sit stuck in Pending forever while your traffic silently gets swallowed by Traefik instead (returning a generic 404 page not found). Disabling Traefik at cluster creation avoids this collision entirely.
 
@@ -274,7 +274,7 @@ to:
 
 **Step 15a**. Fix the placeholder image reference. kompose couldn't build your Flask image, it just wrote a guess (image: flask) into flask-deployment.yaml. Point it at the image you actually built with docker compose build, and import that image into the k3d cluster's nodes (they run as separate containers and don't share your host's Docker image cache):
 ```bash
-k3d image import week-2-flask:latest -c myapp
+k3d image import week-2-flask:latest -c <team-[your team number]>
 ```
 
 Then edit manifests/flask-deployment.yaml, change:
@@ -385,7 +385,7 @@ Watch the second pod come up without the first one going down. Press `Ctrl+C` wh
 mkdir -p ansible/roles/k3d-setup/tasks
 ```
 
-**Step 22.** Create `ansible/roles/k3d-setup/tasks/main.yml`. Replace `<your Kubernetes port>` and `<your team number>` with the same values you used in Step 7.
+**Step 22.** Create `ansible/roles/k3d-setup/tasks/main.yml`. Replace `<team-[your team number]>`, `<your Kubernetes port>` and `<your team number>` with the same values you used in Step 7.
 
 ```yaml
 ---
@@ -405,7 +405,7 @@ mkdir -p ansible/roles/k3d-setup/tasks
   changed_when: false
 
 - name: Create k3d cluster if not present
-  command: k3d cluster create myapp --agents 2 --port "<your Kubernetes port>:80@loadbalancer" --k3s-arg "--disable=traefik@server:0" --subnet 100.97.<your team number>.0/24
+  command: k3d cluster create <team-[your team number]> --agents 2 --port "<your Kubernetes port>:80@loadbalancer" --k3s-arg "--disable=traefik@server:0" --subnet 100.97.<your team number>.0/24
   when: "'myapp' not in cluster_list.stdout"
 ```
 
